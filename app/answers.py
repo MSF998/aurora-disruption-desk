@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
+import re
 
+from app import llm
 from app.contract import ChatResponse, Citation
 from app.disruption import current_segments, departure_delay_minutes, disrupted_segments, is_disrupted
+from app.rag.retrieve import retrieve
 from app.tools import airline_api
 from app.tools.compensation import arrival_delay_minutes, calculate_compensation
 
@@ -152,3 +156,60 @@ def compensation(booking: dict) -> ChatResponse:
     cites = [Citation(source=COMP_DOC, page=p) for p in sorted(pages)]
     refs = f" (Compensation Policy p.{', p.'.join(map(str, sorted(pages)))})" if pages else ""
     return ChatResponse(reply=" ".join(lines) + refs, route="tool", citations=cites)
+
+
+CONDITIONS_DOC = "Aurora_Conditions_of_Carriage_2026.pdf"
+_CHANGE = r"chang|rebook|switch|refund|\bfees?\b|fare difference|cancel"
+_SUMMARY = r"\bbags?\b|baggage|luggage|\bfees?\b|refund|seat|no.show|chang"
+
+
+def numbers_supported(reply: str, texts: list[str]) -> bool:
+    known = set(re.findall(r"\d+(?:[.,]\d+)?", " ".join(texts)))
+    return set(re.findall(r"\d+(?:[.,]\d+)?", reply)) <= known
+
+
+def _cite(hit: dict) -> Citation:
+    return Citation(source=hit["source"], page=hit["page"], section=hit["section"] or None, chunk_id=hit["chunk_id"])
+
+
+def _quote(hit: dict) -> str:
+    lines = [ln for ln in hit["text"].splitlines()
+             if not ln.startswith("Aurora Air |") and not re.fullmatch(r"Page \d+ of \d+", ln.strip())]
+    return " ".join(" ".join(lines).split())[:900]
+
+
+def policy(booking: dict, session: dict, message: str) -> ChatResponse:
+    family = booking["fare_family"]
+    filters = {"fare_family": [family, None]}
+    changing = bool(re.search(_CHANGE, message, re.I)) and not re.search(r"\bbags?\b|baggage|luggage|seat", message, re.I)
+
+    if changing:
+        segments = {(s["flight_no"], s["date"]): s for s in current_segments(booking).values()}
+        disrupted = next((f for f in map(status_of, segments.values()) if is_disrupted(f)), None)
+        if disrupted:
+            hits = retrieve("cancellations delays rebooking: change fees and fare differences do not apply",
+                            {"doc_type": "conditions"}, top_k=6)
+            section = next(h for h in hits if h["source"] == CONDITIONS_DOC and h["page"] == 3)
+            return ChatResponse(
+                reply=(f"{describe(disrupted)} Because this is a disruption, the change fees and fare differences in "
+                       f"your {family} fare rules do not apply. You may take the next available flight, a later "
+                       "flight within 7 days, or a refund of the unused ticket (Conditions of Carriage §9, p.3)."),
+                route="rag", citations=[_cite(section)])
+
+    hits = retrieve(message, filters, top_k=6)
+    answer = llm.chat_json(
+        f"You answer an Aurora Air passenger on a {family} fare using only the passages given. Never calculate. "
+        'If the passages do not answer, say so. Reply with JSON only: {"answer": string, "sources": [chunk_id]}.',
+        json.dumps({"question": message, "recent": session["history"][-4:],
+                    "passages": [{"chunk_id": h["chunk_id"], "text": h["text"]} for h in hits]})) or {}
+    cited = [h for h in hits if h["chunk_id"] in (answer.get("sources") or [])]
+    text = answer.get("answer")
+    if text and cited and numbers_supported(text, [h["text"] for h in cited]):
+        return ChatResponse(reply=text, route="rag", citations=[_cite(h) for h in cited])
+
+    best = hits[0]
+    if re.search(_SUMMARY, message, re.I):
+        summary = retrieve(f"{family} summary of conditions", {"fare_family": [family]}, top_k=4)
+        best = next((h for h in summary if h["page"] == 2), best)
+    return ChatResponse(reply=f"From {best['source']}, page {best['page']}: {_quote(best)}", route="rag",
+                        citations=[_cite(best)])

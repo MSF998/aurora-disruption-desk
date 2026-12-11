@@ -10,6 +10,7 @@ import logging
 
 from app import answers
 from app.contract import ChatRequest, ChatResponse
+from app.rag.ingest import build_index
 from app.router import is_no, is_yes, mentions_other_booking, parse_turn
 from app.tools import airline_api
 from app.workflows import rebooking
@@ -27,6 +28,7 @@ class Agent:
         self.sessions: dict[str, dict] = {}
 
     async def startup(self) -> None:
+        build_index()
         self.ready = True
 
     def reset(self, session_id: str) -> None:
@@ -81,7 +83,7 @@ class Agent:
         if intent == "rebook":
             return rebooking.plan(ref, booking, session, turn.assignments)
         if intent == "policy":
-            return ChatResponse(reply="I can't search the documents yet.", route="rag")
+            return answers.policy(booking, session, message)
         if intent == "refuse":
             return ChatResponse(reply="I can't help with that. I can help with this booking's flights.", route="refuse")
         if intent == "smalltalk":
