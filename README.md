@@ -131,6 +131,7 @@ uv run uvicorn mock_api.server:app --port 9000
 uv run uvicorn app.main:app --port 8000
 uv run pytest -q
 uv run python evals/run_evals.py
+uv run streamlit run ui/streamlit_app.py   # test console at http://localhost:8501
 ```
 
 No Docker is needed. The document index is built in memory at startup. See `NOTES.md` for the design.

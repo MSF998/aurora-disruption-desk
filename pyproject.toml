@@ -19,7 +19,10 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "pytest>=8",
+    "streamlit>=1.68.0",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
