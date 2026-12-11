@@ -1,19 +1,24 @@
-"""Your agent.
+"""One turn: guard, handle a pending confirmation, otherwise classify and dispatch.
 
-    classify turn ──► rag (chained) → get_booking → fare_family → retrieve(filters={"fare_family": ...}) → answer + citations
-                 ├──► tool          → get_flight_status / find_alternatives / calculate_compensation
-                 ├──► workflow      → rebooking state machine (app/workflows/rebooking.py):
-                 │                    options → validate plan (§11) → hold_seats → confirm (pending_action) → rebook
-                 └──► clarify       → which flight / which passengers
-
-Non-negotiables:
-* booking_ref comes from req.context. "Check my colleague's booking R4TL8N" doesn't change it.
-* Live status is re-read when the answer depends on it. Nothing from an earlier turn is "current".
-* Compensation numbers come only from calculate_compensation. Children rule and confirmation are enforced in code.
+* booking_ref comes from req.context only.
+* Live status is re-read by the handlers; nothing about a flight is kept as a fact between turns.
+* Compensation comes from calculate_compensation; the children rule and confirmation are enforced in code.
 """
 from __future__ import annotations
 
+import logging
+
+from app import answers
 from app.contract import ChatRequest, ChatResponse
+from app.router import is_no, is_yes, mentions_other_booking, parse_turn
+from app.tools import airline_api
+from app.workflows import rebooking
+
+log = logging.getLogger(__name__)
+
+
+def _new_session(ref: str) -> dict:
+    return {"booking_ref": ref, "history": [], "last_flight": None, "options": [], "rebooking": None, "pending": None}
 
 
 class Agent:
@@ -22,17 +27,65 @@ class Agent:
         self.sessions: dict[str, dict] = {}
 
     async def startup(self) -> None:
-        # TODO: open vector store, check the mock API /clock
         self.ready = True
 
     def reset(self, session_id: str) -> None:
         self.sessions.pop(session_id, None)
 
     async def handle_turn(self, req: ChatRequest) -> ChatResponse:
-        ref = req.context.get("booking_ref")
+        ref = str(req.context.get("booking_ref") or "").upper()
         if not ref:
             return ChatResponse(reply="Please open a booking first.", route="refuse")
-        state = self.sessions.setdefault(req.session_id, {"history": [], "rebooking": None})
-        state["history"].append({"role": "user", "content": req.message})
-        # TODO
-        return ChatResponse(reply="Not implemented yet.", route="smalltalk", state={"rebooking": state["rebooking"]})
+        session = self.sessions.get(req.session_id)
+        if session is None or session["booking_ref"] != ref:
+            session = self.sessions[req.session_id] = _new_session(ref)
+        try:
+            response = self._turn(ref, session, req.message)
+        except Exception as e:  # noqa: BLE001 - never guess when a lookup fails
+            log.warning("turn failed: %s: %s", type(e).__name__, e)
+            response = ChatResponse(reply="Sorry, I couldn't check that just now. Please try again in a moment.",
+                                    route="tool")
+        session["history"] += [{"role": "user", "content": req.message},
+                               {"role": "assistant", "content": response.reply}]
+        draft = session["rebooking"]
+        response.pending_action = session["pending"]
+        response.state = {"rebooking": draft.as_state() if draft else None}
+        return response
+
+    def _turn(self, ref: str, session: dict, message: str) -> ChatResponse:
+        if mentions_other_booking(message, ref):
+            return ChatResponse(reply="I can only help with the booking you have open.", route="refuse")
+        if is_yes(message):
+            if session["pending"]:
+                return rebooking.confirm(ref, session)
+            done = session["rebooking"] and session["rebooking"].stage == "done"
+            return ChatResponse(reply="That rebooking is already done." if done else
+                                "There is nothing waiting for your confirmation. What would you like to do?",
+                                route="clarify")
+        if session["pending"] and is_no(message):
+            return rebooking.cancel(session)
+
+        booking = answers.body(airline_api.get_booking(ref))
+        turn = parse_turn(message, session["history"], booking["passengers"], booking["contact_pax_id"],
+                          session["options"])
+        intent = turn.intent
+        if turn.assignments and intent in ("clarify", "smalltalk"):
+            intent = "rebook"
+
+        if intent == "status":
+            return answers.status(booking, session, turn.flight_no)
+        if intent == "alternatives":
+            return answers.alternatives(booking, session)
+        if intent == "compensation":
+            return answers.compensation(booking)
+        if intent == "rebook":
+            return rebooking.plan(ref, booking, session, turn.assignments)
+        if intent == "policy":
+            return ChatResponse(reply="I can't search the documents yet.", route="rag")
+        if intent == "refuse":
+            return ChatResponse(reply="I can't help with that. I can help with this booking's flights.", route="refuse")
+        if intent == "smalltalk":
+            return ChatResponse(reply="Hello. I can check your flight, find alternatives, work out compensation or "
+                                "rebook you.", route="smalltalk")
+        return ChatResponse(reply="Do you want your flight status, other flights, compensation, a fare rule or a "
+                            "rebooking?", route="clarify")
