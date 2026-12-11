@@ -1,0 +1,17 @@
+[
+  {
+    "id": "example-fare-family-bag",
+    "context": {"booking_ref": "W2PZ5K"},
+    "turns": [
+      {"message": "How many checked bags can I bring?", "tools": ["get_booking", "retrieve"],
+       "cites": [{"source": "Aurora_Fare_Rules_Flex.pdf", "page": 2}], "reply_contains": ["2"]}
+    ]
+  },
+  {
+    "id": "example-live-status",
+    "context": {"booking_ref": "K7QX2M"},
+    "turns": [
+      {"message": "What's the status of AU 207 today?", "tools": ["get_flight_status"], "no_tools": ["retrieve"]}
+    ]
+  }
+]

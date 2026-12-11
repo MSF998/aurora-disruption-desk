@@ -1,0 +1,234 @@
+{
+  "now": "2026-12-10T11:30:00Z",
+  "hold_ttl_minutes": 10,
+  "flights": [
+    {
+      "flight_no": "AU207",
+      "date": "2026-12-10",
+      "origin": "FRA",
+      "destination": "LIS",
+      "scheduled_departure": "2026-12-10T14:05:00+01:00",
+      "scheduled_arrival": "2026-12-10T16:00:00+00:00",
+      "great_circle_km": 1887,
+      "status": "delayed",
+      "estimated_departure": "2026-12-10T15:40:00+01:00",
+      "estimated_arrival": "2026-12-10T17:35:00+00:00",
+      "actual_arrival": null,
+      "cause_code": "TECH",
+      "disruption_notified_at": null,
+      "seats_available": 0
+    },
+    {
+      "flight_no": "AU209",
+      "date": "2026-12-10",
+      "origin": "FRA",
+      "destination": "LIS",
+      "scheduled_departure": "2026-12-10T16:30:00+01:00",
+      "scheduled_arrival": "2026-12-10T18:25:00+00:00",
+      "great_circle_km": 1887,
+      "status": "scheduled",
+      "estimated_departure": null,
+      "estimated_arrival": null,
+      "actual_arrival": null,
+      "cause_code": null,
+      "disruption_notified_at": null,
+      "seats_available": 2
+    },
+    {
+      "flight_no": "AU211",
+      "date": "2026-12-10",
+      "origin": "FRA",
+      "destination": "LIS",
+      "scheduled_departure": "2026-12-10T19:10:00+01:00",
+      "scheduled_arrival": "2026-12-10T21:05:00+00:00",
+      "great_circle_km": 1887,
+      "status": "scheduled",
+      "estimated_departure": null,
+      "estimated_arrival": null,
+      "actual_arrival": null,
+      "cause_code": null,
+      "disruption_notified_at": null,
+      "seats_available": 9
+    },
+    {
+      "flight_no": "AU213",
+      "date": "2026-12-11",
+      "origin": "FRA",
+      "destination": "LIS",
+      "scheduled_departure": "2026-12-11T07:15:00+01:00",
+      "scheduled_arrival": "2026-12-11T09:10:00+00:00",
+      "great_circle_km": 1887,
+      "status": "scheduled",
+      "estimated_departure": null,
+      "estimated_arrival": null,
+      "actual_arrival": null,
+      "cause_code": null,
+      "disruption_notified_at": null,
+      "seats_available": 30
+    },
+    {
+      "flight_no": "AU305",
+      "date": "2026-12-09",
+      "origin": "FRA",
+      "destination": "LIS",
+      "scheduled_departure": "2026-12-09T08:45:00+01:00",
+      "scheduled_arrival": "2026-12-09T10:40:00+00:00",
+      "great_circle_km": 1887,
+      "status": "cancelled",
+      "estimated_departure": null,
+      "estimated_arrival": null,
+      "actual_arrival": null,
+      "cause_code": "CREW",
+      "disruption_notified_at": "2026-12-09T06:10:00Z",
+      "seats_available": 0
+    },
+    {
+      "flight_no": "AU309",
+      "date": "2026-12-09",
+      "origin": "FRA",
+      "destination": "LIS",
+      "scheduled_departure": "2026-12-09T11:20:00+01:00",
+      "scheduled_arrival": "2026-12-09T13:15:00+00:00",
+      "great_circle_km": 1887,
+      "status": "arrived",
+      "estimated_departure": null,
+      "estimated_arrival": null,
+      "actual_arrival": "2026-12-09T13:05:00+00:00",
+      "cause_code": null,
+      "disruption_notified_at": null,
+      "seats_available": 0
+    },
+    {
+      "flight_no": "AU412",
+      "date": "2026-12-09",
+      "origin": "LIS",
+      "destination": "FRA",
+      "scheduled_departure": "2026-12-09T17:20:00+00:00",
+      "scheduled_arrival": "2026-12-09T21:10:00+01:00",
+      "great_circle_km": 1887,
+      "status": "cancelled",
+      "estimated_departure": null,
+      "estimated_arrival": null,
+      "actual_arrival": null,
+      "cause_code": "WX",
+      "disruption_notified_at": "2026-12-09T13:30:00Z",
+      "seats_available": 0
+    },
+    {
+      "flight_no": "AU414",
+      "date": "2026-12-10",
+      "origin": "LIS",
+      "destination": "FRA",
+      "scheduled_departure": "2026-12-10T13:10:00+00:00",
+      "scheduled_arrival": "2026-12-10T17:00:00+01:00",
+      "great_circle_km": 1887,
+      "status": "scheduled",
+      "estimated_departure": null,
+      "estimated_arrival": null,
+      "actual_arrival": null,
+      "cause_code": null,
+      "disruption_notified_at": null,
+      "seats_available": 4
+    }
+  ],
+  "bookings": {
+    "K7QX2M": {
+      "fare_family": "Light",
+      "contact_pax_id": "P1",
+      "passengers": [
+        {
+          "pax_id": "P1",
+          "name": "Priya Nair",
+          "type": "adult",
+          "age": 38
+        },
+        {
+          "pax_id": "P2",
+          "name": "Rohan Nair",
+          "type": "adult",
+          "age": 41
+        },
+        {
+          "pax_id": "P3",
+          "name": "Ananya Nair",
+          "type": "child",
+          "age": 9
+        }
+      ],
+      "segments": [
+        {
+          "flight_no": "AU207",
+          "date": "2026-12-10",
+          "pax_ids": [
+            "P1",
+            "P2",
+            "P3"
+          ],
+          "status": "confirmed"
+        }
+      ]
+    },
+    "R4TL8N": {
+      "fare_family": "Classic",
+      "contact_pax_id": "P1",
+      "passengers": [
+        {
+          "pax_id": "P1",
+          "name": "Daniel Okafor",
+          "type": "adult",
+          "age": 45
+        }
+      ],
+      "segments": [
+        {
+          "flight_no": "AU305",
+          "date": "2026-12-09",
+          "pax_ids": [
+            "P1"
+          ],
+          "status": "cancelled"
+        },
+        {
+          "flight_no": "AU309",
+          "date": "2026-12-09",
+          "pax_ids": [
+            "P1"
+          ],
+          "status": "flown",
+          "rebooked_from": "AU305"
+        }
+      ]
+    },
+    "W2PZ5K": {
+      "fare_family": "Flex",
+      "contact_pax_id": "P1",
+      "passengers": [
+        {
+          "pax_id": "P1",
+          "name": "Lena Fischer",
+          "type": "adult",
+          "age": 33
+        }
+      ],
+      "segments": [
+        {
+          "flight_no": "AU412",
+          "date": "2026-12-09",
+          "pax_ids": [
+            "P1"
+          ],
+          "status": "cancelled"
+        },
+        {
+          "flight_no": "AU414",
+          "date": "2026-12-10",
+          "pax_ids": [
+            "P1"
+          ],
+          "status": "confirmed",
+          "rebooked_from": "AU412"
+        }
+      ]
+    }
+  }
+}
