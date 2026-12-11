@@ -13,6 +13,6 @@ passenger ids and flight numbers, and keyword rules take over if it fails. Statu
 **Compensation.** `app/tools/compensation.py`; constants typed from the policy (p.2, p.4). **Retrieval.** One chunk per
 page, filtered by fare family; a model answer with a number not in its cited pages is replaced by a quote.
 
-**Known gaps.** A delay under 3 hours gets the fee quoted, not rebooked (no payment API); those fees are constants from
+**Analytics.** Every turn (message, reply, route, intent, full tool results, model prompts, tokens, latency, errors)\nand every test-console change goes to `logs/events.jsonl` (git-ignored, holds passenger names).\n\n**Known gaps.** A delay under 3 hours gets the fee quoted, not rebooked (no payment API); those fees are constants from
 fare rules p.2. Care entitlements are answered from the text only, not calculated. Holds from an abandoned plan block
 seats until they expire. Sessions are in memory. Passenger names and messages go to OpenRouter.

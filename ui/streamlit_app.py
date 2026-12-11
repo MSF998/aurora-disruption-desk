@@ -6,10 +6,15 @@ routes to change the world (the bot itself never does).
 from __future__ import annotations
 
 import os
+import sys
 import uuid
+from pathlib import Path
 
 import httpx
 import streamlit as st
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app import analytics  # noqa: E402
 
 APP = os.getenv("APP_URL", "http://127.0.0.1:8000")
 MOCK = os.getenv("MOCK_API_URL", "http://127.0.0.1:9000")
@@ -30,6 +35,7 @@ def admin(path: str, body: dict, done: str) -> None:
     try:
         httpx.post(MOCK + path, json=body, timeout=10).raise_for_status()
         st.toast(done)
+        analytics.record("world_change", session_id=st.session_state.sid, path=path, body=body)
     except httpx.HTTPError as e:
         st.error(f"Mock API call failed: {e}")
 

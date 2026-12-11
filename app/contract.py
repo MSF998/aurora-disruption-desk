@@ -13,6 +13,8 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app import analytics
+
 Route = Literal["rag", "tool", "workflow", "clarify", "refuse", "smalltalk"]
 
 
@@ -79,6 +81,7 @@ def traced_tool(name: str):
             return {k: v for k, v in bound.arguments.items() if k != "self"}
 
         def _record(args, result, status):
+            analytics.add("tool_calls", {"name": name, "args": args, "result": result, "status": status})
             trace = _current_trace.get()
             if trace is not None:
                 trace.append(ToolCall(name=name, args=_truncate(args), result=_truncate(result), status=status))

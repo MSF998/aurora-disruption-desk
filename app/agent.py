@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import re
 
-from app import answers
+from app import analytics, answers
 from app.contract import ChatRequest, ChatResponse
 from app.rag.ingest import build_index
 from app.router import is_no, is_yes, mentions_other_booking, parse_turn
@@ -49,6 +49,7 @@ class Agent:
             response = self._turn(ref, session, req.message)
         except Exception as e:  # noqa: BLE001 - never guess when a lookup fails
             log.warning("turn failed: %s: %s", type(e).__name__, e)
+            analytics.note("error", f"{type(e).__name__}: {e}")
             response = ChatResponse(reply="Sorry, I couldn't check that just now. Please try again in a moment.",
                                     route="tool")
         session["history"] += [{"role": "user", "content": req.message},
@@ -83,6 +84,8 @@ class Agent:
                 intent = "rebook" if turn.assignments else intent
             elif intent in ("rebook", "clarify", "smalltalk") and not turn.assignments:
                 return rebooking.reshow(booking, session)
+
+        analytics.note("intent", intent)
 
         if intent == "status":
             return answers.status(booking, session, turn.flight_no)

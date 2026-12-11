@@ -11,8 +11,9 @@ _sessions = itertools.count()
 
 
 @pytest.fixture(autouse=True)
-def offline(monkeypatch):
+def offline(monkeypatch, tmp_path):
     """Fresh in-process mock API, no model."""
+    monkeypatch.setenv("ANALYTICS_PATH", str(tmp_path / "default-events.jsonl"))
     server.store.reset()
     main.agent.sessions.clear()
 
