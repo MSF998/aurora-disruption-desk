@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import re
 
-from app import analytics, answers, sessions
+from app import analytics, answers, pii, sessions
 from app.contract import ChatRequest, ChatResponse
 from app.rag.ingest import build_index
 from app.router import is_no, is_yes, mentions_other_booking, parse_turn
@@ -43,6 +43,7 @@ class Agent:
         ref = str(req.context.get("booking_ref") or "").upper()
         if not ref:
             return ChatResponse(reply="Please open a booking first.", route="refuse")
+        pii.remember(booking_ref=ref)
         session = self.sessions.get(req.session_id) or sessions.load(req.session_id)
         if session is None or session["booking_ref"] != ref:
             session = _new_session(ref)
@@ -76,6 +77,7 @@ class Agent:
             return rebooking.cancel(session)
 
         booking = answers.body(airline_api.get_booking(ref))
+        pii.remember(booking["passengers"], ref)
         turn = parse_turn(message, session["history"], booking["passengers"], booking["contact_pax_id"],
                           session["options"])
         intent = turn.intent

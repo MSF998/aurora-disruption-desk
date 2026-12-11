@@ -12,6 +12,7 @@ import os
 from dataclasses import asdict
 from pathlib import Path
 
+from app import pii
 from app.contract import PendingAction
 from app.workflows.rebooking import RebookingDraft
 
@@ -26,7 +27,7 @@ def _file(session_id: str) -> Path:
 
 def save(session_id: str, session: dict) -> None:
     draft, pending = session["rebooking"], session["pending"]
-    data = {**session, "session_id": session_id, "rebooking": asdict(draft) if draft else None,
+    data = {**session, "session_id": session_id, "history": pii.scrub(session.get("history", [])), "rebooking": asdict(draft) if draft else None,
             "pending": pending.model_dump() if pending else None}
     try:
         target = _file(session_id)

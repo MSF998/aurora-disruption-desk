@@ -12,6 +12,8 @@ import logging
 import os
 from pathlib import Path
 
+from app import pii
+
 log = logging.getLogger(__name__)
 DEFAULT_PATH = Path(__file__).resolve().parents[1] / "logs" / "events.jsonl"
 
@@ -44,7 +46,7 @@ def model_calls() -> list[dict]:
 
 
 def record(kind: str, **fields) -> None:
-    event = {"ts": dt.datetime.now(dt.timezone.utc).isoformat(), "type": kind, **fields}
+    event = {"ts": dt.datetime.now(dt.timezone.utc).isoformat(), "type": kind, **pii.scrub(fields)}
     try:
         target = path()
         target.parent.mkdir(parents=True, exist_ok=True)

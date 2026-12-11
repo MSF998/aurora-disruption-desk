@@ -5,7 +5,7 @@ import datetime as dt
 import json
 import re
 
-from app import llm
+from app import llm, pii
 from app.contract import ChatResponse, Citation
 from app.disruption import current_segments, departure_delay_minutes, disrupted_segments, is_disrupted
 from app.rag.retrieve import retrieve
@@ -214,10 +214,10 @@ def policy(booking: dict, session: dict, message: str) -> ChatResponse:
     answer = llm.chat_json(
         f"You answer an Aurora Air passenger on a {family} fare using only the passages given. Never calculate. "
         'If the passages do not answer, say so. Reply with JSON only: {"answer": string, "sources": [chunk_id]}.',
-        json.dumps({"question": message, "recent": session["history"][-4:],
+        json.dumps({"question": pii.mask(message), "recent": pii.scrub(session["history"][-4:]),
                     "passages": [{"chunk_id": h["chunk_id"], "text": h["text"]} for h in hits]})) or {}
     cited = [h for h in hits if h["chunk_id"] in (answer.get("sources") or [])]
-    text = answer.get("answer")
+    text = pii.unmask(str(answer.get("answer") or ""), booking["passengers"])
     if text and cited and numbers_supported(text, [h["text"] for h in cited]):
         return ChatResponse(reply=text, route="rag", citations=[_cite(h) for h in cited])
 

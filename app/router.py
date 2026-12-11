@@ -5,7 +5,7 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from app import llm
+from app import llm, pii
 
 INTENTS = ("policy", "status", "alternatives", "compensation", "rebook", "clarify", "refuse", "smalltalk")
 
@@ -94,13 +94,15 @@ def parse_turn(message: str, history: list, passengers: list[dict], contact_id: 
     if intent is None:
         intent = "rebook" if found else "status" if typed else "clarify"
 
+    pii.remember(passengers)
     model = llm.chat_json(
         "You classify one message from an airline passenger. Reply with JSON only: "
         '{"intent": one of ' + "|".join(INTENTS) + ', "flight_no": string or null, '
         '"assignments": {pax_id: flight_no}}. policy = fare rules, baggage, fees, refunds, care. '
         "status = live state of a flight. alternatives = other flights or seats. rebook = moving passengers.",
-        json.dumps({"passengers": [{k: p[k] for k in ("pax_id", "name", "age")} for p in passengers],
-                    "contact": contact_id, "options": options, "recent": history[-6:], "message": message})) or {}
+        json.dumps({"passengers": [{"pax_id": p["pax_id"], "child": p["age"] < 12} for p in passengers],
+                    "contact": contact_id, "options": options, "recent": pii.scrub(history[-6:]),
+                    "message": pii.mask(message)})) or {}
     vague = model.get("intent") in ("clarify", "smalltalk") and intent != "clarify"
     if model.get("intent") in INTENTS and not vague:
         intent = model["intent"]

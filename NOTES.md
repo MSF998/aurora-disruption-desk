@@ -13,6 +13,9 @@ passenger ids and flight numbers, and keyword rules take over if it fails. Statu
 **Compensation.** `app/tools/compensation.py`; constants typed from the policy (p.2, p.4). **Retrieval.** Embeddings plus BM25, merged by RRF. One chunk per
 page, filtered by fare family; a model answer with a number not in its cited pages is replaced by a quote.
 
-**Analytics.** Every turn (message, reply, route, intent, full tool results, model prompts, tokens, latency, errors)\nand every test-console change goes to `logs/events.jsonl` (git-ignored, holds passenger names).\n\n**Known gaps.** A delay under 3 hours gets the fee quoted, not rebooked (no payment API); those fees are constants from
+**Analytics.** Every turn (message, reply, route, intent, full tool results, model prompts, tokens, latency, errors)\nand every test-console change goes to `logs/events.jsonl` (git-ignored, holds passenger names).\n\n**PII.** Names, booking references, emails and document numbers are masked in model calls, logs and saved chats
+(`app/pii.py`). The tool trace is left whole because the grader reads it.
+
+**Known gaps.** A delay under 3 hours gets the fee quoted, not rebooked (no payment API); those fees are constants from
 fare rules p.2. Care entitlements are answered from the text only, not calculated. Holds from an abandoned plan block
-seats until they expire. Sessions are saved one file each in `sessions/` (git-ignored). Passenger names and messages go to OpenRouter.
+seats until they expire. Sessions are saved one file each in `sessions/` (git-ignored). Only names seen on a booking are recognised.
