@@ -7,11 +7,13 @@ import httpx
 
 from app.contract import traced_tool
 
-BASE = os.getenv("MOCK_API_URL", "http://localhost:9000")
+BASE = os.getenv("MOCK_API_URL", "http://127.0.0.1:9000")
+SSL_CONTEXT = httpx.create_ssl_context()  # built once: loading certificates on every call is slow
 
 
 def _client(booking_ref: str | None = None) -> httpx.Client:
-    return httpx.Client(base_url=BASE, headers={"X-Booking-Ref": booking_ref} if booking_ref else {}, timeout=10)
+    return httpx.Client(base_url=BASE, headers={"X-Booking-Ref": booking_ref} if booking_ref else {}, timeout=10,
+                        verify=SSL_CONTEXT)
 
 
 def get_clock() -> dict:

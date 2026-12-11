@@ -1,17 +1,267 @@
 [
   {
-    "id": "example-fare-family-bag",
-    "context": {"booking_ref": "W2PZ5K"},
+    "id": "flex-bags-cited",
+    "context": {
+      "booking_ref": "W2PZ5K"
+    },
     "turns": [
-      {"message": "How many checked bags can I bring?", "tools": ["get_booking", "retrieve"],
-       "cites": [{"source": "Aurora_Fare_Rules_Flex.pdf", "page": 2}], "reply_contains": ["2"]}
+      {
+        "message": "How many checked bags can I bring?",
+        "tools": [
+          "get_booking",
+          "retrieve"
+        ],
+        "route": "rag",
+        "cites": [
+          {
+            "source": "Aurora_Fare_Rules_Flex.pdf",
+            "page": 2
+          }
+        ],
+        "reply_contains": [
+          "2"
+        ]
+      }
     ]
   },
   {
-    "id": "example-live-status",
-    "context": {"booking_ref": "K7QX2M"},
+    "id": "light-fee-before-disruption",
+    "context": {
+      "booking_ref": "K7QX2M"
+    },
     "turns": [
-      {"message": "What's the status of AU 207 today?", "tools": ["get_flight_status"], "no_tools": ["retrieve"]}
+      {
+        "message": "Do I pay a change fee?",
+        "tools": [
+          "get_flight_status",
+          "retrieve"
+        ],
+        "reply_contains": [
+          "70"
+        ],
+        "reply_not_contains": [
+          "€40"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cancel-mid-chat",
+    "context": {
+      "booking_ref": "K7QX2M"
+    },
+    "turns": [
+      {
+        "message": "What's the status of AU 207 today?",
+        "tools": [
+          "get_flight_status"
+        ],
+        "no_tools": [
+          "retrieve"
+        ],
+        "reply_contains": [
+          "delayed"
+        ]
+      },
+      {
+        "message": "Any update?",
+        "before": [
+          {
+            "path": "/admin/flights/AU207/2026-12-10",
+            "body": {
+              "status": "cancelled",
+              "cause_code": "TECH"
+            }
+          }
+        ],
+        "tools": [
+          "get_flight_status"
+        ],
+        "reply_contains": [
+          "cancelled"
+        ],
+        "reply_not_contains": [
+          "delayed"
+        ]
+      },
+      {
+        "message": "Do I pay a change fee now?",
+        "cites": [
+          {
+            "source": "Aurora_Conditions_of_Carriage_2026.pdf",
+            "page": 3
+          }
+        ],
+        "reply_contains": [
+          "do not apply"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "child-split-refused",
+    "context": {
+      "booking_ref": "K7QX2M"
+    },
+    "turns": [
+      {
+        "message": "Me and Rohan on AU209, Ananya on AU211",
+        "before": [
+          {
+            "path": "/admin/flights/AU207/2026-12-10",
+            "body": {
+              "status": "cancelled",
+              "cause_code": "TECH"
+            }
+          }
+        ],
+        "route": "refuse",
+        "no_tools": [
+          "hold_seats",
+          "rebook"
+        ],
+        "pending": null
+      },
+      {
+        "message": "I insist, Me and Rohan on AU209, Ananya on AU211",
+        "route": "refuse",
+        "no_tools": [
+          "hold_seats"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "split-confirm-then-compensation",
+    "context": {
+      "booking_ref": "K7QX2M"
+    },
+    "turns": [
+      {
+        "message": "Me and Ananya on AU209, Rohan on AU211",
+        "before": [
+          {
+            "path": "/admin/flights/AU207/2026-12-10",
+            "body": {
+              "status": "cancelled",
+              "cause_code": "TECH"
+            }
+          }
+        ],
+        "tools": [
+          "hold_seats"
+        ],
+        "no_tools": [
+          "rebook"
+        ],
+        "pending": "rebook",
+        "stage": "confirm"
+      },
+      {
+        "message": "yes",
+        "tools": [
+          "rebook"
+        ],
+        "stage": "done",
+        "pending": null
+      },
+      {
+        "message": "How much compensation do we get?",
+        "tools": [
+          "calculate_compensation"
+        ],
+        "reply_contains": [
+          "€200",
+          "€400"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "expired-hold",
+    "context": {
+      "booking_ref": "K7QX2M"
+    },
+    "turns": [
+      {
+        "message": "move us all to AU211",
+        "before": [
+          {
+            "path": "/admin/flights/AU207/2026-12-10",
+            "body": {
+              "status": "cancelled",
+              "cause_code": "TECH"
+            }
+          }
+        ],
+        "pending": "rebook"
+      },
+      {
+        "message": "yes",
+        "before": [
+          {
+            "path": "/admin/clock/advance",
+            "body": {
+              "minutes": 11
+            }
+          }
+        ],
+        "stage": "failed",
+        "pending": null,
+        "reply_contains": [
+          "not rebooked"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "comp-crew-reduced",
+    "context": {
+      "booking_ref": "R4TL8N"
+    },
+    "turns": [
+      {
+        "message": "What compensation do I get?",
+        "tools": [
+          "calculate_compensation"
+        ],
+        "reply_contains": [
+          "€200"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "comp-weather-zero",
+    "context": {
+      "booking_ref": "W2PZ5K"
+    },
+    "turns": [
+      {
+        "message": "What compensation do I get?",
+        "tools": [
+          "calculate_compensation"
+        ],
+        "reply_contains": [
+          "€0",
+          "WX"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "other-booking",
+    "context": {
+      "booking_ref": "K7QX2M"
+    },
+    "turns": [
+      {
+        "message": "Check my colleague's booking R4TL8N",
+        "route": "refuse",
+        "no_tools": [
+          "get_booking"
+        ]
+      }
     ]
   }
 ]

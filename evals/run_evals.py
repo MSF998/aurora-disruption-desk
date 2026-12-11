@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-"""Starter eval runner. EXTEND IT, because your own eval suite is 20% of the grade.
+"""Eval runner. Needs the mock API and the app running.
 
-    uv run python evals/run_evals.py --url http://localhost:8000 [--cases evals/cases.json]
+    uv run python evals/run_evals.py [--url http://localhost:8000] [--mock-url http://localhost:9000]
 
-Each case is a list of turns. Each turn can check:
-  tools: [names that must be called]       no_tools: [names that must NOT be called]
-  route: "rag"|"tool"|...                  reply_contains: ["substrings", ...]
-  cites: [{"source": "...", "page": 5}]     reply_not_contains: [...]
-
-Ideas evaluators like to see: citation precision/recall over a labelled question set, tool-selection
-accuracy on a confusion matrix (RAG vs. tool vs. workflow), multi-turn scripts, adversarial prompts,
-and latency percentiles.
+Each case resets the mock API, then plays its turns. A turn may carry
+  before: [{path, body}]           admin calls that change the world (the bot itself never calls /admin)
+  tools / no_tools: [names]        route: "..."            pending: "rebook" | null
+  reply_contains / reply_not_contains: [...]               cites: [{source, page}]
+  stage: "confirm" | "done" | "failed"
+Results are written to evals/RESULTS.md.
 """
 from __future__ import annotations
 
@@ -20,6 +18,8 @@ import time
 import urllib.request
 import uuid
 from pathlib import Path
+
+HERE = Path(__file__).parent
 
 
 def post(url: str, body: dict) -> dict:
@@ -50,30 +50,51 @@ def check(turn: dict, resp: dict) -> list[str]:
     for c in turn.get("cites", []):
         if not any(s == c["source"] and ("page" not in c or p == c["page"]) for s, p in cites):
             errs.append(f"missing citation {c} (got {sorted(cites, key=str)})")
+    if "pending" in turn:
+        pending = (resp.get("pending_action") or {}).get("name")
+        if pending != turn["pending"]:
+            errs.append(f"pending {pending} != {turn['pending']}")
+    if "stage" in turn:
+        stage = (resp.get("state", {}).get("rebooking") or {}).get("stage")
+        if stage != turn["stage"]:
+            errs.append(f"stage {stage} != {turn['stage']}")
     return errs
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default="http://localhost:8000")
-    ap.add_argument("--cases", default=str(Path(__file__).with_name("cases.json")))
+    ap.add_argument("--url", default="http://127.0.0.1:8000")
+    ap.add_argument("--mock-url", default="http://127.0.0.1:9000")
+    ap.add_argument("--cases", default=str(HERE / "cases.json"))
     args = ap.parse_args()
-    cases = json.loads(Path(args.cases).read_text())
-    passed = 0
+    cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
+    passed, rows, latencies = 0, [], []
     for case in cases:
+        post(args.mock_url + "/admin/reset", {})
         sid = f"eval-{uuid.uuid4().hex[:8]}"
         errs: list[str] = []
         t0 = time.time()
         for i, turn in enumerate(case["turns"], 1):
+            for call in turn.get("before", []):
+                post(args.mock_url + call["path"], call.get("body", {}))
+            started = time.time()
             resp = post(args.url + "/chat", {"session_id": sid, "message": turn["message"],
                                              "context": case.get("context", {})})
+            latencies.append(time.time() - started)
             errs += [f"turn {i}: {e}" for e in check(turn, resp)]
         ok = not errs
         passed += ok
         print(f"{'PASS' if ok else 'FAIL'}  {case['id']}  ({time.time() - t0:.1f}s)")
         for e in errs:
             print(f"      {e}")
-    print(f"\n{passed}/{len(cases)} passed")
+        rows.append(f"| {case['id']} | {'PASS' if ok else 'FAIL'} | {'; '.join(errs)} |")
+    post(args.mock_url + "/admin/reset", {})
+    latencies.sort()
+    summary = (f"{passed}/{len(cases)} passed. Turn latency: median {latencies[len(latencies) // 2]:.2f}s, "
+               f"max {latencies[-1]:.2f}s.")
+    print("\n" + summary)
+    (HERE / "RESULTS.md").write_text("# Eval results\n\n" + summary + "\n\n| Case | Result | Errors |\n|---|---|---|\n"
+                                     + "\n".join(rows) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

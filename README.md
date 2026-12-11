@@ -119,3 +119,18 @@ Not allowed: LLM arithmetic or time maths, permissions enforced only in the prom
 | Multi-Turn Conversation State | 25% |
 | Retrieval Quality & Guardrails | 25% |
 | FDE Eval & Architecture Defense | 20% |
+
+---
+
+## Running this submission
+
+```bash
+uv sync                      # Python 3.12 (see .python-version)
+cp .env.example .env         # add OPENROUTER_API_KEY
+uv run uvicorn mock_api.server:app --port 9000
+uv run uvicorn app.main:app --port 8000
+uv run pytest -q
+uv run python evals/run_evals.py
+```
+
+No Docker is needed. The document index is built in memory at startup. See `NOTES.md` for the design.
