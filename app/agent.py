@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import re
 
-from app import analytics, answers
+from app import analytics, answers, sessions
 from app.contract import ChatRequest, ChatResponse
 from app.rag.ingest import build_index
 from app.router import is_no, is_yes, mentions_other_booking, parse_turn
@@ -37,14 +37,16 @@ class Agent:
 
     def reset(self, session_id: str) -> None:
         self.sessions.pop(session_id, None)
+        sessions.delete(session_id)
 
     async def handle_turn(self, req: ChatRequest) -> ChatResponse:
         ref = str(req.context.get("booking_ref") or "").upper()
         if not ref:
             return ChatResponse(reply="Please open a booking first.", route="refuse")
-        session = self.sessions.get(req.session_id)
+        session = self.sessions.get(req.session_id) or sessions.load(req.session_id)
         if session is None or session["booking_ref"] != ref:
-            session = self.sessions[req.session_id] = _new_session(ref)
+            session = _new_session(ref)
+        self.sessions[req.session_id] = session
         try:
             response = self._turn(ref, session, req.message)
         except Exception as e:  # noqa: BLE001 - never guess when a lookup fails
@@ -54,6 +56,7 @@ class Agent:
                                     route="tool")
         session["history"] += [{"role": "user", "content": req.message},
                                {"role": "assistant", "content": response.reply}]
+        sessions.save(req.session_id, session)
         draft = session["rebooking"]
         response.pending_action = session["pending"]
         response.state = {"rebooking": draft.as_state() if draft else None}

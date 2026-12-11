@@ -14,6 +14,7 @@ _sessions = itertools.count()
 def offline(monkeypatch, tmp_path):
     """Fresh in-process mock API, no model."""
     monkeypatch.setenv("ANALYTICS_PATH", str(tmp_path / "default-events.jsonl"))
+    monkeypatch.setenv("SESSIONS_DIR", str(tmp_path / "sessions"))
     server.store.reset()
     main.agent.sessions.clear()
 
