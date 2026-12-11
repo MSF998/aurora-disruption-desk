@@ -1,12 +1,12 @@
 # Eval results
 
-8/9 passed. Turn latency: median 7.79s, max 14.04s.
+9/9 passed. Turn latency: median 7.69s, max 14.66s.
 
 | Case | Result | Errors |
 |---|---|---|
 | flex-bags-cited | PASS |  |
 | light-fee-before-disruption | PASS |  |
-| cancel-mid-chat | FAIL | turn 3: reply missing 'do not apply'; turn 3: missing citation {'source': 'Aurora_Conditions_of_Carriage_2026.pdf', 'page': 3} (got []) |
+| cancel-mid-chat | PASS |  |
 | child-split-refused | PASS |  |
 | split-confirm-then-compensation | PASS |  |
 | expired-hold | PASS |  |

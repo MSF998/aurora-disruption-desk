@@ -100,7 +100,8 @@ def parse_turn(message: str, history: list, passengers: list[dict], contact_id: 
         "status = live state of a flight. alternatives = other flights or seats. rebook = moving passengers.",
         json.dumps({"passengers": [{k: p[k] for k in ("pax_id", "name", "age")} for p in passengers],
                     "contact": contact_id, "options": options, "recent": history[-6:], "message": message})) or {}
-    if model.get("intent") in INTENTS:
+    vague = model.get("intent") in ("clarify", "smalltalk") and intent != "clarify"
+    if model.get("intent") in INTENTS and not vague:
         intent = model["intent"]
     known_flights = {o["flight_no"] for o in options} | set(typed)
     if not found and isinstance(model.get("assignments"), dict):

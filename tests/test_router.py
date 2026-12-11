@@ -55,3 +55,9 @@ def test_garbage_model_reply(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test")
     monkeypatch.setattr(httpx, "post", lambda *a, **k: httpx.Response(200, text="<html>", request=httpx.Request("POST", "http://x")))
     assert llm.chat_json("s", "u") is None
+
+
+@pytest.mark.parametrize("vague", ["clarify", "smalltalk"])
+def test_vague_model_intent_does_not_beat_a_clear_keyword(monkeypatch, vague):
+    monkeypatch.setattr(llm, "chat_json", lambda s, u: {"intent": vague})
+    assert parse_turn("Do I pay a change fee now?", [], FAM, "P1", []).intent == "policy"
