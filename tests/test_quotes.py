@@ -14,7 +14,7 @@ def test_rule_answers_are_the_documents_own_words(say, monkeypatch):
         if not lines:
             return {"intent": "policy"}
         wanted = next(i for i, text in lines.items() if text.startswith("Same-day change"))
-        return {"lines": [wanted, "L999"], "answer": "Same-day changes are allowed."}
+        return {"lines": [int(wanted.lstrip("L")), 999], "answer": "Same-day changes are allowed."}
 
     monkeypatch.setattr(llm, "chat_json", pick)
     r = say("is a same-day change possible?")

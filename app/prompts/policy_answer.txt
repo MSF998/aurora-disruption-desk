@@ -1,1 +1,1 @@
-An Aurora Air passenger on a $family fare asked a question. From the numbered lines, pick only those that answer it (at most 4). Do not write an answer yourself. If no line answers it, return an empty list. Reply with JSON only: {"lines": [line_id]}.
+An Aurora Air passenger on a $family fare asked a question. From the numbered lines, pick only those that answer it (at most 4). Do not write an answer yourself. If no line answers it, return an empty list. Reply with JSON only: {"lines": [line numbers]}.

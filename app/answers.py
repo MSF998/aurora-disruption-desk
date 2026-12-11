@@ -235,7 +235,7 @@ def policy(booking: dict, session: dict, message: str) -> ChatResponse:
     numbered: dict[str, tuple[str, dict]] = {}
     for hit in hits:
         for line in page_lines(hit["source"], hit["page"]):
-            numbered[f"L{len(numbered) + 1}"] = (line, hit)
+            numbered[str(len(numbered) + 1)] = (line, hit)  # plain numbers: that is what the model sends back
     answer = llm.chat_json(
         prompts.load("policy_answer", family=family),
         json.dumps({"question": pii.mask(message), "recent": pii.scrub(memory.context(session, 4)),
