@@ -37,6 +37,32 @@ def load_chunks() -> list[dict]:
     return chunks
 
 
+def _flat(text: str) -> str:
+    return " ".join(str(text or "").split())
+
+
+@functools.lru_cache(maxsize=None)
+def page_lines(source: str, page: int) -> tuple[str, ...]:
+    """The page as quotable units: one per table row, one per paragraph, in the document's own words."""
+    with pymupdf.open(DOCS / source) as doc:
+        sheet = doc[page - 1]
+        tables = sheet.find_tables().tables
+        lines = []
+        for x0, y0, x1, y1, text, *_ in sheet.get_text("blocks"):
+            if any(pymupdf.Rect(x0, y0, x1, y1).intersects(t.bbox) for t in tables):
+                continue
+            if not text.startswith("Aurora Air |") and not re.fullmatch(r"Page \d+ of \d+", text.strip()):
+                lines.append(_flat(text))
+        for table in tables:
+            header, *rows = table.extract()
+            for row in rows:
+                if len(row) == 2:
+                    lines.append(f"{_flat(row[0])}: {_flat(row[1])}")
+                else:
+                    lines.append("; ".join(f"{_flat(h)}: {_flat(c)}" for h, c in zip(header, row)))
+    return tuple(line for line in lines if line)
+
+
 @functools.lru_cache(maxsize=1)
 def build_index():
     chunks = load_chunks()

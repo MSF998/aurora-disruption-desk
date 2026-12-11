@@ -11,7 +11,7 @@ passenger ids and flight numbers, and keyword rules take over if it fails. Statu
 **Confirmation gate.** `rebook` is reachable only from `Agent._turn` when a pending action exists and `is_yes` matches.
 
 **Compensation.** `app/tools/compensation.py`; constants typed from the policy (p.2, p.4). **Retrieval.** Embeddings plus BM25, merged by RRF. One chunk per
-page, filtered by fare family; a model answer with a number not in its cited pages is replaced by a quote.
+page, filtered by fare family; the model only picks lines, and the reply quotes them word for word.
 
 **Analytics.** Every turn (message, reply, route, intent, full tool results, model prompts, tokens, latency, errors)\nand every test-console change goes to `logs/events.jsonl` (git-ignored, holds passenger names).\n\n**Memory.** The last messages are kept word for word; older ones are folded into an 800-character summary
 (`app/memory.py`), so prompts stay a fixed size.

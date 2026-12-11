@@ -23,6 +23,3 @@ def test_model_logs_and_sessions_get_no_personal_data(say, monkeypatch, tmp_path
 def test_passenger_still_sees_real_names(say, cancel, monkeypatch):
     cancel("AU207", "2026-12-10", "TECH")
     assert "Rohan Nair" in say("Me and Ananya on AU209, Rohan on AU211")["reply"]
-    monkeypatch.setattr(llm, "chat_json", lambda s, u: {"intent": "policy", "answer": "P2 may bring no checked bag.",
-                                                       "sources": ["Aurora_Fare_Rules_Light.pdf#p2"]})
-    assert say("what about bags for Rohan?")["reply"] == "Rohan Nair may bring no checked bag."

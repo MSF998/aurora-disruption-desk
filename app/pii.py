@@ -48,12 +48,6 @@ def mask(text: str) -> str:
     return text
 
 
-def unmask(text: str, passengers: list[dict]) -> str:
-    for p in passengers:
-        text = re.sub(rf"\b{re.escape(p['pax_id'])}\b", p["name"], text)
-    return text
-
-
 def scrub(value):
     """mask() applied through a JSON-like structure; passenger records lose their name and exact age."""
     if isinstance(value, dict):

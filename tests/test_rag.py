@@ -1,4 +1,3 @@
-from app.answers import numbers_supported
 from app.rag.retrieve import retrieve
 
 

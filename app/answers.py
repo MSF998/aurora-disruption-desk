@@ -8,6 +8,7 @@ import re
 from app import llm, memory, pii, prompts
 from app.contract import ChatResponse, Citation
 from app.disruption import current_segments, departure_delay_minutes, disrupted_segments, is_disrupted
+from app.rag.ingest import page_lines
 from app.rag.retrieve import retrieve
 from app.tools import airline_api
 from app.tools.compensation import arrival_delay_minutes, calculate_compensation
@@ -186,6 +187,8 @@ def compensation(booking: dict) -> ChatResponse:
 
 CONDITIONS_DOC = "Aurora_Conditions_of_Carriage_2026.pdf"
 _CHANGE = r"chang|rebook|switch|refund|\bfees?\b|fare difference|cancel"
+MAX_QUOTES = 4
+_GAP = chr(10) * 2
 _SUMMARY = r"\bbags?\b|baggage|luggage|\bfees?\b|refund|seat|no.show|chang"
 
 
@@ -194,11 +197,6 @@ _FOLLOW_UP = r"^\s*(and|what about|how about|also)\b|\b(that|those|them)\b"
 
 def is_follow_up(message: str) -> bool:
     return bool(re.search(_FOLLOW_UP, message, re.I))
-
-
-def numbers_supported(reply: str, texts: list[str]) -> bool:
-    known = set(re.findall(r"\d+(?:[.,]\d+)?", " ".join(texts)))
-    return set(re.findall(r"\d+(?:[.,]\d+)?", reply)) <= known
 
 
 def _cite(hit: dict) -> Citation:
@@ -234,14 +232,23 @@ def policy(booking: dict, session: dict, message: str) -> ChatResponse:
                 route="rag", citations=[_cite(section)])
 
     hits = retrieve(message, filters, top_k=6)
+    numbered: dict[str, tuple[str, dict]] = {}
+    for hit in hits:
+        for line in page_lines(hit["source"], hit["page"]):
+            numbered[f"L{len(numbered) + 1}"] = (line, hit)
     answer = llm.chat_json(
         prompts.load("policy_answer", family=family),
         json.dumps({"question": pii.mask(message), "recent": pii.scrub(memory.context(session, 4)),
-                    "passages": [{"chunk_id": h["chunk_id"], "text": h["text"]} for h in hits]})) or {}
-    cited = [h for h in hits if h["chunk_id"] in (answer.get("sources") or [])]
-    text = pii.unmask(str(answer.get("answer") or ""), booking["passengers"])
-    if text and cited and numbers_supported(text, [h["text"] for h in cited]):
-        return ChatResponse(reply=text, route="rag", citations=[_cite(h) for h in cited])
+                    "lines": {i: line for i, (line, _) in numbered.items()}})) or {}
+    # the model only chooses; the words shown are the document's, so it cannot reword a rule
+    chosen = [numbered[i] for i in dict.fromkeys(map(str, answer.get("lines") or [])) if i in numbered][:MAX_QUOTES]
+    if chosen:
+        pages: dict[str, tuple[dict, list[str]]] = {}
+        for line, hit in chosen:
+            pages.setdefault(hit["chunk_id"], (hit, []))[1].append(line)
+        text = _GAP.join(_GAP.join(lines) + _GAP + f"({hit['source']}, page {hit['page']})"
+                          for hit, lines in pages.values())
+        return ChatResponse(reply=text, route="rag", citations=[_cite(hit) for hit, _ in pages.values()])
 
     best = hits[0]
     if re.search(_SUMMARY, message, re.I):
