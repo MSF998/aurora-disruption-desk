@@ -7,7 +7,14 @@ import httpx
 
 from app.contract import traced_tool
 
-BASE = os.getenv("MOCK_API_URL", "http://127.0.0.1:9000")
+
+
+def direct(url: str) -> str:
+    """'localhost' tries IPv6 first on Windows and costs about 2 s per call."""
+    return url.replace("//localhost:", "//127.0.0.1:")
+
+
+BASE = direct(os.getenv("MOCK_API_URL", "http://127.0.0.1:9000"))
 SSL_CONTEXT = httpx.create_ssl_context()  # built once: loading certificates on every call is slow
 
 

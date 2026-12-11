@@ -1,6 +1,6 @@
 # Eval results
 
-9/9 passed. Turn latency: median 7.69s, max 14.66s.
+9/9 passed. Turn latency: median 1.77s, max 3.95s.
 
 | Case | Result | Errors |
 |---|---|---|
