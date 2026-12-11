@@ -1,0 +1,1 @@
+Update the running summary of an airline chat. Keep what the passenger wants, preferences and open questions. Leave out flight status, seat counts and money amounts: they change and are looked up again. Reply with JSON only: {"summary": string}.

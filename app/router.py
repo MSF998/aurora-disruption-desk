@@ -5,7 +5,7 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from app import llm, pii
+from app import llm, pii, prompts
 
 INTENTS = ("policy", "status", "alternatives", "compensation", "rebook", "clarify", "refuse", "smalltalk")
 
@@ -106,10 +106,7 @@ def parse_turn(message: str, history: list, passengers: list[dict], contact_id: 
 
     pii.remember(passengers)
     model = llm.chat_json(
-        "You classify one message from an airline passenger. Reply with JSON only: "
-        '{"intent": one of ' + "|".join(INTENTS) + ', "flight_no": string or null, '
-        '"assignments": {pax_id: flight_no}}. policy = fare rules, baggage, fees, refunds, care. '
-        "status = live state of a flight. alternatives = other flights or seats. rebook = moving passengers.",
+        prompts.load("intent", intents="|".join(INTENTS)),
         json.dumps({"passengers": [{"pax_id": p["pax_id"], "child": p["age"] < 12} for p in passengers],
                     "contact": contact_id, "options": options, "recent": pii.scrub(history),
                     "message": pii.mask(message)})) or {}
