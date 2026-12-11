@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import re
 
-from app import analytics, answers, pii, sessions
+from app import analytics, answers, memory, pii, sessions
 from app.contract import ChatRequest, ChatResponse
 from app.rag.ingest import build_index
 from app.router import is_no, is_yes, mentions_other_booking, parse_turn
@@ -22,7 +22,7 @@ _CHANGE_WORDS = re.compile(r"\b(but|instead|move|put|switch|swap|different|rathe
 
 
 def _new_session(ref: str) -> dict:
-    return {"booking_ref": ref, "history": [], "last_flight": None, "options": [], "rebooking": None, "pending": None,
+    return {"booking_ref": ref, "history": [], "summary": "", "last_flight": None, "options": [], "rebooking": None, "pending": None,
             "holds": []}
 
 
@@ -49,14 +49,13 @@ class Agent:
             session = _new_session(ref)
         self.sessions[req.session_id] = session
         try:
-            response = self._turn(ref, session, req.message)
+            response = self._turn(ref, session, req.message[:memory.MESSAGE_CHARS])
         except Exception as e:  # noqa: BLE001 - never guess when a lookup fails
             log.warning("turn failed: %s: %s", type(e).__name__, e)
             analytics.note("error", f"{type(e).__name__}: {e}")
             response = ChatResponse(reply="Sorry, I couldn't check that just now. Please try again in a moment.",
                                     route="tool")
-        session["history"] += [{"role": "user", "content": req.message},
-                               {"role": "assistant", "content": response.reply}]
+        memory.add(session, req.message, response.reply)
         sessions.save(req.session_id, session)
         draft = session["rebooking"]
         response.pending_action = session["pending"]
@@ -78,7 +77,7 @@ class Agent:
 
         booking = answers.body(airline_api.get_booking(ref))
         pii.remember(booking["passengers"], ref)
-        turn = parse_turn(message, session["history"], booking["passengers"], booking["contact_pax_id"],
+        turn = parse_turn(message, memory.context(session, 6), booking["passengers"], booking["contact_pax_id"],
                           session["options"])
         intent = turn.intent
         if turn.assignments and intent in ("clarify", "smalltalk"):

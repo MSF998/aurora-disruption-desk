@@ -101,7 +101,7 @@ def parse_turn(message: str, history: list, passengers: list[dict], contact_id: 
         '"assignments": {pax_id: flight_no}}. policy = fare rules, baggage, fees, refunds, care. '
         "status = live state of a flight. alternatives = other flights or seats. rebook = moving passengers.",
         json.dumps({"passengers": [{"pax_id": p["pax_id"], "child": p["age"] < 12} for p in passengers],
-                    "contact": contact_id, "options": options, "recent": pii.scrub(history[-6:]),
+                    "contact": contact_id, "options": options, "recent": pii.scrub(history),
                     "message": pii.mask(message)})) or {}
     vague = model.get("intent") in ("clarify", "smalltalk") and intent != "clarify"
     if model.get("intent") in INTENTS and not vague:

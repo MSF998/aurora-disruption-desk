@@ -13,7 +13,10 @@ passenger ids and flight numbers, and keyword rules take over if it fails. Statu
 **Compensation.** `app/tools/compensation.py`; constants typed from the policy (p.2, p.4). **Retrieval.** Embeddings plus BM25, merged by RRF. One chunk per
 page, filtered by fare family; a model answer with a number not in its cited pages is replaced by a quote.
 
-**Analytics.** Every turn (message, reply, route, intent, full tool results, model prompts, tokens, latency, errors)\nand every test-console change goes to `logs/events.jsonl` (git-ignored, holds passenger names).\n\n**PII.** Names, booking references, emails and document numbers are masked in model calls, logs and saved chats
+**Analytics.** Every turn (message, reply, route, intent, full tool results, model prompts, tokens, latency, errors)\nand every test-console change goes to `logs/events.jsonl` (git-ignored, holds passenger names).\n\n**Memory.** The last messages are kept word for word; older ones are folded into an 800-character summary
+(`app/memory.py`), so prompts stay a fixed size.
+
+**PII.** Names, booking references, emails and document numbers are masked in model calls, logs and saved chats
 (`app/pii.py`). The tool trace is left whole because the grader reads it.
 
 **Known gaps.** A delay under 3 hours gets the fee quoted, not rebooked (no payment API); those fees are constants from
