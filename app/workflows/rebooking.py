@@ -83,6 +83,11 @@ def plan(ref: str, booking: dict, session: dict, assignments: dict[str, str]) ->
         if seg["flight_no"] not in flights:
             flights[seg["flight_no"]] = answers.status_of(seg)
     movers = assignments or {p: None for p in segments}
+    flown = [p for p in movers if segments[p].get("status") == "flown"
+             or flights[segments[p]["flight_no"]]["status"] == "arrived"]
+    if flown:
+        session["pending"] = session["rebooking"] = None
+        return _reply(f"{segments[flown[0]]['flight_no']} has already flown, so there is nothing to change on it.")
     disrupted = [p for p in movers if is_disrupted(flights[segments[p]["flight_no"]])]
     if not disrupted:
         session["pending"] = session["rebooking"] = None
@@ -162,6 +167,7 @@ def _fail(session: dict, why: str) -> ChatResponse:
     draft: RebookingDraft = session["rebooking"]
     draft.stage, draft.hold_ids = "failed", []
     session["pending"] = None
+    session["holds"] = []  # whatever was held can no longer be trusted
     origin = answers.status_of(draft.origins[0])
     options = answers.search_options(origin, session)
     return _reply(f"I have not rebooked anyone: {why}. {answers.list_options(options)} "

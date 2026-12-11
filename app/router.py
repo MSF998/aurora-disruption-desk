@@ -87,10 +87,20 @@ def _assignments(message: str, passengers: list[dict], contact_id: str, options:
     return out
 
 
+def keyword_intent(text: str) -> str | None:
+    return next((name for name, pattern in _KEYWORDS if re.search(pattern, text, re.I)), None)
+
+
+def questions(message: str) -> list[str]:
+    """Split "A? And B?" into its separate questions."""
+    parts = re.split(r"\?|\band (?:also )?(?=how|what|do|does|can|is|am|are|when)", message, flags=re.I)
+    return [p.strip() for p in parts if p.strip()]
+
+
 def parse_turn(message: str, history: list, passengers: list[dict], contact_id: str, options: list[dict]) -> Turn:
     typed = _flights(message)
     found = _assignments(message, passengers, contact_id, options)
-    intent = next((name for name, pattern in _KEYWORDS if re.search(pattern, message, re.I)), None)
+    intent = keyword_intent(message)
     if intent is None:
         intent = "rebook" if found else "status" if typed else "clarify"
 

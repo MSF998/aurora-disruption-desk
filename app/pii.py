@@ -13,7 +13,12 @@ _surnames: set[str] = set()
 _full: dict[str, str] = {}      # pax_id -> full name, for the last booking remembered
 _refs: set[str] = set()
 
-_PATTERNS = [(re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "[EMAIL]"),
+_CAP = r"[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?"
+# names that are not on a booking: only the ones introduced in a recognisable way
+_PATTERNS = [(re.compile(r"(?i:(?<=my name is )|(?<=i am )|(?<=i'm )|(?<=named )|(?<=called )|(?<=colleague )|(?<=friend ))" + _CAP), "[NAME]"),
+             (re.compile(r"\b(?:Mr|Mrs|Ms|Dr)\.?\s+" + _CAP), "[NAME]"),
+             (re.compile(r"\b[A-Z][a-z]+\s+[A-Z][a-z]+(?='s\b)"), "[NAME]"),
+             (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "[EMAIL]"),
              (re.compile(r"\+\d[\d ()-]{7,}\d|\b\d{9,}\b"), "[NUMBER]"),
              (re.compile(r"\b[A-Z]{1,2}\d{6,9}\b"), "[DOCUMENT]")]
 

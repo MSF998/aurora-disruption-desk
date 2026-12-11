@@ -8,15 +8,21 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
+from collections import defaultdict
+
+from fastapi.concurrency import run_in_threadpool
 
 from app import analytics, answers, memory, pii, sessions
 from app.contract import ChatRequest, ChatResponse
 from app.rag.ingest import build_index
-from app.router import is_no, is_yes, mentions_other_booking, parse_turn
+from app.router import is_no, is_yes, keyword_intent, mentions_other_booking, parse_turn, questions
 from app.tools import airline_api
 from app.workflows import rebooking
 
 log = logging.getLogger(__name__)
+
+_READ_ONLY = ("policy", "status", "alternatives", "compensation")
 
 _CHANGE_WORDS = re.compile(r"\b(but|instead|move|put|switch|swap|different|rather|don't)\b", re.I)
 
@@ -30,6 +36,7 @@ class Agent:
     def __init__(self) -> None:
         self.ready = False
         self.sessions: dict[str, dict] = {}
+        self._locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
 
     async def startup(self) -> None:
         build_index()
@@ -40,6 +47,14 @@ class Agent:
         sessions.delete(session_id)
 
     async def handle_turn(self, req: ChatRequest) -> ChatResponse:
+        # off the event loop, so a slow model or API call never stalls other chats or /healthz
+        return await run_in_threadpool(self._locked_turn, req)
+
+    def _locked_turn(self, req: ChatRequest) -> ChatResponse:
+        with self._locks[req.session_id]:  # one turn at a time per chat
+            return self._handle(req)
+
+    def _handle(self, req: ChatRequest) -> ChatResponse:
         ref = str(req.context.get("booking_ref") or "").upper()
         if not ref:
             return ChatResponse(reply="Please open a booking first.", route="refuse")
@@ -89,16 +104,28 @@ class Agent:
             elif intent in ("rebook", "clarify", "smalltalk") and not turn.assignments:
                 return rebooking.reshow(booking, session)
 
+        if intent == "clarify" and session.get("last_intent") == "policy" and answers.is_follow_up(message):
+            intent = "policy"
         analytics.note("intent", intent)
 
+        asked = [(keyword_intent(q), q) for q in questions(message)]
+        several = {i: q for i, q in asked if i in _READ_ONLY}
+        if len(several) > 1 and not turn.assignments and not session["pending"]:
+            parts = [self._answer(i, booking, session, q, None) for i, q in several.items()]
+            return ChatResponse(reply=" ".join(p.reply for p in parts), route=parts[0].route,
+                                citations=[c for p in parts for c in p.citations])
+        session["last_intent"] = intent
+        if intent == "rebook":
+            return rebooking.plan(ref, booking, session, turn.assignments)
+        return self._answer(intent, booking, session, message, turn.flight_no)
+
+    def _answer(self, intent: str, booking: dict, session: dict, message: str, flight_no: str | None) -> ChatResponse:
         if intent == "status":
-            return answers.status(booking, session, turn.flight_no)
+            return answers.status(booking, session, flight_no)
         if intent == "alternatives":
             return answers.alternatives(booking, session)
         if intent == "compensation":
             return answers.compensation(booking)
-        if intent == "rebook":
-            return rebooking.plan(ref, booking, session, turn.assignments)
         if intent == "policy":
             return answers.policy(booking, session, message)
         if intent == "refuse":

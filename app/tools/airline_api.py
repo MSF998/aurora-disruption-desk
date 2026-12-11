@@ -56,6 +56,13 @@ def hold_seats(booking_ref: str, flight_no: str, date: str, pax_ids: list[str]) 
         return {"http_status": r.status_code, "body": r.json()}
 
 
+@traced_tool("get_hold")
+def get_hold(booking_ref: str, hold_id: str) -> dict:
+    with _client(booking_ref) as c:
+        r = c.get(f"/holds/{hold_id}")
+        return {"http_status": r.status_code, "body": r.json()}
+
+
 @traced_tool("rebook")
 def rebook(booking_ref: str, hold_ids: list[str]) -> dict:
     """Side effect! Only after explicit confirmation (enforce in code). 410 = a hold expired."""

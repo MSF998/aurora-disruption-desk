@@ -47,6 +47,8 @@ def calculate_compensation(great_circle_km: float, disruption: str, cause_code: 
                 "eligible": None if amount is None else amount > 0, "provisional": provisional,
                 "reason": reason, "policy_refs": refs}
 
+    if disruption == "delay" and arrival_delay_min is not None and arrival_delay_min < DELAY_PAYABLE_MIN:
+        return result(0, "arrival delay is under 3 hours", ["p.2", "p.3"])
     if not cause_code:
         return result(None, "the cause of the disruption has not been published yet", ["p.4"], provisional=True)
     if cause_code in EXTRAORDINARY:

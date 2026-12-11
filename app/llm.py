@@ -15,6 +15,7 @@ load_dotenv()
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
 log = logging.getLogger(__name__)
+TIMEOUT_SECONDS = 8  # a hung model falls back to keyword rules
 
 
 def chat_json(system: str, user: str) -> dict | None:
@@ -25,7 +26,7 @@ def chat_json(system: str, user: str) -> dict | None:
     call = {"model": model, "system": system, "user": user, "response": None, "usage": None, "ok": False, "error": None}
     started = time.perf_counter()
     try:
-        r = httpx.post(URL, timeout=30, headers={"Authorization": f"Bearer {key}"}, json={
+        r = httpx.post(URL, timeout=TIMEOUT_SECONDS, headers={"Authorization": f"Bearer {key}"}, json={
             "model": model, "temperature": 0, "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]})
         r.raise_for_status()

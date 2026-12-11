@@ -44,6 +44,9 @@ def describe(f: dict) -> str:
         arrival = f" and arrival {hhmm(f['estimated_arrival'])}" if f.get("estimated_arrival") else ""
         return (f"{head} is delayed by {departure_delay_minutes(f)} minutes: departure now "
                 f"{hhmm(f['estimated_departure'])} (was {hhmm(f['scheduled_departure'])}){arrival}, local times.")
+    if f["status"] == "delayed":
+        return (f"{head} is delayed, but a new departure time has not been published yet (scheduled "
+                f"{hhmm(f['scheduled_departure'])} local time).")
     return (f"{head} is {f['status']}: departs {hhmm(f['scheduled_departure'])}, "
             f"arrives {hhmm(f['scheduled_arrival'])}, local times.")
 
@@ -55,7 +58,12 @@ def status(booking: dict, session: dict, flight_no: str | None) -> ChatResponse:
     else:
         unique = {(s["flight_no"], s["date"]): s for s in current_segments(booking).values()}
         segments = list(unique.values())
-    flights = [status_of(s) for s in segments]
+    try:
+        flights = [status_of(s) for s in segments]
+    except ApiError:
+        if not flight_no or airline_api.get_clock() is None:
+            raise
+        return ChatResponse(reply=f"I can't find flight {flight_no}. Please check the number.", route="tool")
     lines = [describe(f) for f in flights]
     if any(is_disrupted(f) for f in flights):
         lines.append("You can be moved to another flight with no change fee or fare difference "
@@ -82,8 +90,12 @@ def search_options(flight: dict, session: dict) -> list[dict]:
 
 
 def live_holds(session: dict) -> list[dict]:
-    now = airline_api.get_clock()["now"]
-    return [h for h in session["holds"] if arrival_delay_minutes(now, h["expires_at"]) > 0]
+    def active(hold: dict) -> bool:
+        r = airline_api.get_hold(session["booking_ref"], hold["hold_id"])
+        return r["http_status"] == 200 and r["body"]["status"] == "active"
+
+    session["holds"] = [h for h in session["holds"] if active(h)]
+    return session["holds"]
 
 
 def list_options(options: list[dict]) -> str:
@@ -177,6 +189,13 @@ _CHANGE = r"chang|rebook|switch|refund|\bfees?\b|fare difference|cancel"
 _SUMMARY = r"\bbags?\b|baggage|luggage|\bfees?\b|refund|seat|no.show|chang"
 
 
+_FOLLOW_UP = r"^\s*(and|what about|how about|also)\b|\b(that|those|them)\b"
+
+
+def is_follow_up(message: str) -> bool:
+    return bool(re.search(_FOLLOW_UP, message, re.I))
+
+
 def numbers_supported(reply: str, texts: list[str]) -> bool:
     known = set(re.findall(r"\d+(?:[.,]\d+)?", " ".join(texts)))
     return set(re.findall(r"\d+(?:[.,]\d+)?", reply)) <= known
@@ -195,6 +214,10 @@ def _quote(hit: dict) -> str:
 def policy(booking: dict, session: dict, message: str) -> ChatResponse:
     family = booking["fare_family"]
     filters = {"fare_family": [family, None]}
+    if is_follow_up(message) and session.get("last_question"):
+        message = f"{session['last_question']} {message}"
+    else:
+        session["last_question"] = pii.mask(message)
     changing = bool(re.search(_CHANGE, message, re.I)) and not re.search(r"\bbags?\b|baggage|luggage|seat", message, re.I)
 
     if changing:
