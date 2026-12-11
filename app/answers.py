@@ -72,8 +72,18 @@ def search_options(flight: dict, session: dict) -> list[dict]:
         found = airline_api.find_alternatives(flight["origin"], flight["destination"], date.isoformat())
         options += [o for o in found["flights"]
                     if (o["flight_no"], o["date"]) != (flight["flight_no"], flight["date"])]
+    if session.get("holds"):  # seats this chat is already holding are still available to this booking
+        for hold in live_holds(session):
+            for o in options:
+                if (o["flight_no"], o["date"]) == (hold["flight_no"], hold["date"]):
+                    o["seats_available"] += len(hold["pax_ids"])
     session["options"] = options
     return options
+
+
+def live_holds(session: dict) -> list[dict]:
+    now = airline_api.get_clock()["now"]
+    return [h for h in session["holds"] if arrival_delay_minutes(now, h["expires_at"]) > 0]
 
 
 def list_options(options: list[dict]) -> str:
@@ -123,7 +133,9 @@ def _compensation_for(original: dict, rerouting: dict | None, flights: dict, siz
         notice = arrival_delay_minutes(told, first["scheduled_departure"]) / 1440
     result = calculate_compensation(first["great_circle_km"], "cancellation" if cancelled else "delay",
                                     first.get("cause_code"), delay, rerouting is not None, notice, size)
-    return result, delay
+    flown = rerouting or first
+    planned = arrival is not None and not live(flown).get("actual_arrival")
+    return result, delay, planned
 
 
 def compensation(booking: dict) -> ChatResponse:
@@ -141,7 +153,7 @@ def compensation(booking: dict) -> ChatResponse:
         if found is None:
             lines.append(f"{who}: nothing is payable on the current status of {original['flight_no']}.")
             continue
-        r, delay = found
+        r, delay, planned = found
         pages.update(int(ref.split(".")[1]) for ref in r["policy_refs"])
         on = f" on {rerouting['flight_no']}" if rerouting else ""
         late = f", arrival {delay} minutes after the original time" if delay is not None else ""
@@ -152,6 +164,8 @@ def compensation(booking: dict) -> ChatResponse:
         if r["provisional"] and r["eur_per_passenger"]:
             line += (f" This is provisional: it is halved to €{r['base_eur'] // 2} if you are rerouted and arrive "
                      "within the band's time limit of the original arrival.")
+        elif planned and r["eur_per_passenger"]:
+            line += " This uses the planned arrival time, so it is provisional until the flight lands."
         lines.append(line)
     cites = [Citation(source=COMP_DOC, page=p) for p in sorted(pages)]
     refs = f" (Compensation Policy p.{', p.'.join(map(str, sorted(pages)))})" if pages else ""

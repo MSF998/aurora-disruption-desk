@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 from app import answers
 from app.contract import ChatRequest, ChatResponse
@@ -17,9 +18,12 @@ from app.workflows import rebooking
 
 log = logging.getLogger(__name__)
 
+_CHANGE_WORDS = re.compile(r"\b(but|instead|move|put|switch|swap|different|rather|don't)\b", re.I)
+
 
 def _new_session(ref: str) -> dict:
-    return {"booking_ref": ref, "history": [], "last_flight": None, "options": [], "rebooking": None, "pending": None}
+    return {"booking_ref": ref, "history": [], "last_flight": None, "options": [], "rebooking": None, "pending": None,
+            "holds": []}
 
 
 class Agent:
@@ -73,6 +77,12 @@ class Agent:
         intent = turn.intent
         if turn.assignments and intent in ("clarify", "smalltalk"):
             intent = "rebook"
+        if session["pending"]:
+            if _CHANGE_WORDS.search(message):  # never leave a plan the user wants changed waiting for a "yes"
+                session["pending"], session["rebooking"].stage = None, "options"
+                intent = "rebook" if turn.assignments else intent
+            elif intent in ("rebook", "clarify", "smalltalk") and not turn.assignments:
+                return rebooking.reshow(booking, session)
 
         if intent == "status":
             return answers.status(booking, session, turn.flight_no)

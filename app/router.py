@@ -11,8 +11,9 @@ INTENTS = ("policy", "status", "alternatives", "compensation", "rebook", "clarif
 
 _FLIGHT = re.compile(r"\bAU\s?(\d{3})\b", re.I)
 _TARGET = re.compile(r"\bAU\s?\d{3}\b|\b\d{1,2}:\d{2}\b", re.I)
-_YES = re.compile(r"(yes|y|yep|yeah|confirm|confirmed|go ahead|do it|book it|please do)"
-                  r"([\s,.!]+(please|confirm|confirmed|go ahead|book it|do it|yes|thanks))*[\s.!]*")
+_YES = re.compile(r"((ok|okay|sure)[\s,.!]+)?(yes|y|yep|yeah|confirm|confirmed|go ahead|do it|book it|please do)"
+                  r"([\s,.!]+(please|confirm|confirmed|go ahead|book it|do it|yes|thanks|that works|"
+                  r"rebook( us| them| it| everyone)?))*[\s.!]*")
 _NO = re.compile(r"(no|nope|no thanks|no thank you|cancel|cancel that|stop|don't|do not|don't book( it)?)[\s.!]*")
 
 # first match wins
@@ -104,7 +105,10 @@ def parse_turn(message: str, history: list, passengers: list[dict], contact_id: 
     if model.get("intent") in INTENTS and not vague:
         intent = model["intent"]
     known_flights = {o["flight_no"] for o in options} | set(typed)
-    if not found and isinstance(model.get("assignments"), dict):
+    if isinstance(model.get("assignments"), dict):
         ids = {p["pax_id"] for p in passengers}
-        found = {p: f for p, f in model["assignments"].items() if p in ids and f in known_flights}
+        proposed = {p: f for p, f in model["assignments"].items() if p in ids and f in known_flights}
+        # the model's reading wins unless it drops someone the keywords found
+        if proposed and set(proposed) >= set(found):
+            found = proposed
     return Turn(intent, typed[0] if typed else None, found)

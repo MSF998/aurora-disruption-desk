@@ -61,3 +61,14 @@ def test_garbage_model_reply(monkeypatch):
 def test_vague_model_intent_does_not_beat_a_clear_keyword(monkeypatch, vague):
     monkeypatch.setattr(llm, "chat_json", lambda s, u: {"intent": vague})
     assert parse_turn("Do I pay a change fee now?", [], FAM, "P1", []).intent == "policy"
+
+
+def test_model_assignments_win_when_they_cover_the_keyword_ones(monkeypatch):
+    plan = {"P1": "AU209", "P3": "AU209", "P2": "AU211"}
+    monkeypatch.setattr(llm, "chat_json", lambda s, u: {"intent": "rebook", "assignments": plan})
+    assert parse_turn("me and Ananya on the 16:30, Rohan later", [], FAM, "P1", OPTIONS).assignments == plan
+
+
+def test_keywords_win_when_the_model_misses_someone(monkeypatch):
+    monkeypatch.setattr(llm, "chat_json", lambda s, u: {"intent": "rebook", "assignments": {"P1": "AU211"}})
+    assert len(parse_turn("move us all to AU211", [], FAM, "P1", OPTIONS).assignments) == 3

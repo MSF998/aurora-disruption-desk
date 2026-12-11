@@ -123,7 +123,17 @@ def plan(ref: str, booking: dict, session: dict, assignments: dict[str, str]) ->
     for flight_no in sorted(set(merged.values())):
         pax = [p for p in merged if merged[p] == flight_no]
         date = by_flight[flight_no]["date"]
-        response = airline_api.hold_seats(ref, flight_no, date, pax)
+        covered: set[str] = set()
+        for hold in answers.live_holds(session):  # reuse what we already hold; the API has no release
+            ids = set(hold["pax_ids"])
+            if (hold["flight_no"], hold["date"]) == (flight_no, date) and ids <= set(pax) and not ids & covered:
+                held.append(hold)
+                covered |= ids
+        draft.targets[flight_no] = date
+        rest = [p for p in pax if p not in covered]
+        if not rest:
+            continue
+        response = airline_api.hold_seats(ref, flight_no, date, rest)
         if response["http_status"] != 201:
             draft.stage = "failed"
             info = response["body"]
@@ -132,7 +142,7 @@ def plan(ref: str, booking: dict, session: dict, assignments: dict[str, str]) ->
             return _reply(f"I couldn't hold the seats: {why}. Nothing has been rebooked. "
                           f"{answers.list_options(answers.search_options(origin, session))}")
         held.append(response["body"])
-        draft.targets[flight_no] = date
+        session["holds"].append(response["body"])
 
     draft.stage = "confirm"
     draft.holds = held
@@ -143,7 +153,8 @@ def plan(ref: str, booking: dict, session: dict, assignments: dict[str, str]) ->
                         f"departing {answers.hhmm(by_flight[f]['scheduled_departure'])})" for f in draft.targets)
     staying = [names[p] for p in segments if p not in merged]
     note = f" Not being moved: {', '.join(staying)}." if staying else ""
-    return _reply(f"Seats are held until {answers.hhmm(held[0]['expires_at'])} UTC: {listing}.{note} No change fee "
+    expires = min(h["expires_at"] for h in held)
+    return _reply(f"Seats are held until {answers.hhmm(expires)} UTC: {listing}.{note} No change fee "
                   "or fare difference applies (Conditions of Carriage §9). Shall I rebook? Reply yes to confirm.")
 
 
@@ -180,9 +191,17 @@ def confirm(ref: str, session: dict) -> ChatResponse:
         return _fail(session, response["body"].get("error", "the airline system rejected it"))
     session["pending"] = None
     draft.stage = "done"
+    session["holds"] = [h for h in session["holds"] if h["hold_id"] not in draft.hold_ids]
     done = response["body"]
     return _reply(f"Rebooked. Reference {done['rebooking_id']}: " +
                   ", ".join(f"{p} on {f}" for p, f in draft.assignments.items()) + ".")
+
+
+def reshow(booking: dict, session: dict) -> ChatResponse:
+    names = {p["pax_id"]: p["name"] for p in booking["passengers"]}
+    plan = session["pending"].args["assignments"]
+    listing = "; ".join(f"{', '.join(names[p] for p in plan if plan[p] == f)} on {f}" for f in sorted(set(plan.values())))
+    return _reply(f"I'm still holding: {listing}. Nothing is booked yet. Reply yes to confirm, or tell me what to change.")
 
 
 def cancel(session: dict) -> ChatResponse:
